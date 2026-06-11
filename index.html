@@ -247,21 +247,18 @@ async function sendMessage() {
 
 // ========== API 调用 ==========
 async function sendToAPI(prompt, isSilent) {
-  if (!state.settings.apiKey) { if (!isSilent) await demoResponse(prompt); return; }
+  if (!state.settings.apiKey) return;
   state.isLoading = true;
   if (!isSilent) addTypingIndicator();
   try {
     const url = `${state.settings.endpoint}/${state.settings.appId}/completion`;
     const body = { input: { prompt }, parameters: {} };
     if (state.sessionId) body.input.session_id = state.sessionId;
-    const ctrl = new AbortController();
-    const to = setTimeout(() => ctrl.abort(), 5000);
     const resp = await fetch(url, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${state.settings.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal: ctrl.signal,
+      body: JSON.stringify(body),
     });
-    clearTimeout(to);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     if (data.output?.session_id) state.sessionId = data.output.session_id;
@@ -270,8 +267,8 @@ async function sendToAPI(prompt, isSilent) {
     if (!isSilent) addMessage(reply, 'ai');
   } catch (err) {
     removeTypingIndicator();
-    console.warn('API不可用，使用演示模式:', err.message);
-    if (!isSilent) await demoResponse(prompt);
+    if (!isSilent) addMessage('网络连接失败，请检查网络后重试。', 'ai');
+    console.error('API调用失败:', err.message);
   }
   state.isLoading = false;
 }
